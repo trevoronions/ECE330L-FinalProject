@@ -14,13 +14,18 @@
 #define SHIP_SEGMENTS 7
 static int p1_ship_count = 0;
 static int p2_ship_count = 0;
-static bool prev_pc11 = 0; // to check if a button has been pressed
+static int p1_hit_ships = 0;
+static int p2_hit_ships = 0;
+static int p1_turn_counter = 0;
+static int p2_turn_counter = 0;
+static int p1_prev_turn = 0;
+static int p2_prev_turn = 0;
 // forward declarations
 static void poll_switches ( void );
 static void poll_potentiometers ( void );
 static void poll_buttons (void);
 static void store_message ( const char *p_message );
-
+static void display_message (char message[], int size);
 static void state_start(void);
 static void state_p1_place(void);
 static void state_p2_place(void);
@@ -50,6 +55,7 @@ struct
 	unsigned short ld;     // the led's (16 leds -> 16 bits -> short)
 	bool pc10;             // true IF PC10 is down ELSE false
 	bool pc11;             // true IF PC11 is down ELSE false
+	bool pc11_pressed;
 	unsigned short _pa[3]; // raw potentiometer values (3 potentiometers -> 3 values -> array of 3 shorts)
 	unsigned int time;     // the time (in ms) since the board started (incremented by timer interrupt)
 }
@@ -69,10 +75,45 @@ device_state =
 
 char startingMessage[] = {SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,
 		CHAR_B,CHAR_A,CHAR_T,CHAR_T,CHAR_L,CHAR_E,CHAR_S,CHAR_H,CHAR_I,CHAR_P,
-		SPACE,SPACE,SPACE,
-		CHAR_T, CHAR_I, CHAR_M, CHAR_E, SPACE, SPACE, CHAR_T, CHAR_O, SPACE, SPACE, CHAR_P, CHAR_L, CHAR_A, CHAR_C, CHAR_E,
 		SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE};
+char playerOneMessage[] = {
+    SPACE, SPACE, SPACE, SPACE, SPACE,
+    SPACE, SPACE, 
 
+    CHAR_P, CHAR_L, CHAR_A, CHAR_Y, CHAR_E, CHAR_R,
+    SPACE, SPACE,
+    CHAR_O, CHAR_N, CHAR_E,
+
+    SPACE, SPACE, SPACE, SPACE, SPACE, SPACE, SPACE
+};
+
+char playerTwoMessage[] = {
+    SPACE, SPACE, SPACE, SPACE, SPACE,
+    SPACE, SPACE,
+
+    CHAR_P, CHAR_L, CHAR_A, CHAR_Y, CHAR_E, CHAR_R,
+    SPACE, SPACE,
+    CHAR_T, CHAR_W, CHAR_O,
+
+    SPACE, SPACE, SPACE, SPACE, SPACE, SPACE, SPACE
+};
+
+char hitMessage[] = {
+	 SPACE, SPACE, SPACE, SPACE, SPACE,
+    SPACE, SPACE,
+
+    CHAR_H, CHAR_I, CHAR_T, 
+
+    SPACE, SPACE, SPACE, SPACE, SPACE, SPACE, SPACE
+};
+char missMessage[] = {
+	 SPACE, SPACE, SPACE, SPACE, SPACE,
+    SPACE, SPACE,
+
+    CHAR_M, CHAR_I, CHAR_S, CHAR_S, 
+
+    SPACE, SPACE, SPACE, SPACE, SPACE, SPACE, SPACE
+};
 
 // player data
 player players[PLAYER_QUANTITY]  =
@@ -137,19 +178,16 @@ player players[PLAYER_QUANTITY]  =
 	},
 };
 
-extern void test(void)
-{
-    map testMap = players[PLAYER_A].maps[SHIP];
+void display_message (char message[], int size){
+	for(int i = 0; i< size -7; i++){
+    	for(int j = 0; j < 8; j++){
+        	Seven_Segment_Digit(7-j, message[j+i], 0);
+      	}
+    	HAL_Delay(250);
+    }
 
-    testMap.horizontal[0][0] = HIT;
-    testMap.horizontal[1][1] = HIT;
-    testMap.horizontal[2][2] = HIT;
-
-    testMap.vertical[0][6] = HIT;
-    testMap.vertical[1][8] = HIT;
-
-    draw_board(testMap);
 }
+
 extern void input_poll ( void )
 {
 
@@ -199,18 +237,39 @@ static void poll_potentiometers ( void )
 	return; //todo : unsure if I need
 }
 
-static void poll_buttons ( void ){
+static void poll_buttons(void)
+{
+    static bool previous_pc11 = false;
+    static bool last_raw = false;
+    static uint32_t last_change = 0;
 
+    bool raw_pc11 = !((GPIOC->IDR >> 11) & 0x1);
 
+    device_state.pc10 = !((GPIOC->IDR >> 10) & 0x1);
 
-	    device_state.pc10 = (1 != ((GPIOC->IDR >> 10) & 0x1));
-	    device_state.pc11 = (1 != ((GPIOC->IDR >> 11) & 0x1));
-	    // Debug using LED 0
-	    if (device_state.pc11)
-	        GPIOD->ODR |= (1 << 0);
-	    else
-	        GPIOD->ODR &= ~(1 << 0);
+    // Detect a change in the physical button
+    if (raw_pc11 != last_raw)
+    {
+        last_change = HAL_GetTick();
+        last_raw = raw_pc11;
+    }
 
+    // Debounce the button for 20 ms
+    if (HAL_GetTick() - last_change >= 20)
+    {
+        device_state.pc11 = raw_pc11;
+    }
+
+    // Detect a new button press
+    device_state.pc11_pressed =  device_state.pc11 && !previous_pc11;
+
+    previous_pc11 = device_state.pc11;
+
+    // Debug LED
+    if (device_state.pc11)
+        GPIOD->ODR |= (1 << 0);
+    else
+        GPIOD->ODR &= ~(1 << 0);
 }
 
 extern void timer_step ( void )
@@ -387,16 +446,17 @@ extern void game_logic ( void )
 
 	// static data
 	static int state = STATE_START;
-
+	// if (state == STATE_RESULT) GPIOD->ODR |= (1 << 1);
+	// if (state == STATE_P1_TURN) GPIOD->ODR |= (1 << 2);
+	// if (state == STATE_P2_TURN) GPIOD->ODR |= (1 << 3);
 	// update
 	_pfn_states[state]();
 
 	// state transition
 	switch (state)
 	{
-		case STATE_START:
-			if ( device_state.pc10 )
-				state = STATE_P1_PLACE;
+		case STATE_START: // change to some thing else
+			state = STATE_P1_PLACE;
 			break;
 
 		// player 1 places boats
@@ -421,10 +481,15 @@ extern void game_logic ( void )
 		case STATE_P1_TURN:
 
 			// transition
-			if ( 0 )
-				state = STATE_P2_TURN;
-			else if ( 0 )
+			if (p1_hit_ships == SHIP_SEGMENTS )
 				state = STATE_RESULT;
+			else if (p1_turn_counter > p1_prev_turn){
+				p1_prev_turn = p1_turn_counter;
+				display_message(playerTwoMessage, sizeof(playerTwoMessage)/sizeof(playerTwoMessage[0]));
+
+				state = STATE_P2_TURN;
+			}
+
 
 			break;
 
@@ -432,11 +497,13 @@ extern void game_logic ( void )
 		case STATE_P2_TURN:
 
 			// transition
-			if ( 0 )
-				state = STATE_P1_TURN;
-			else
+			if (p2_hit_ships == SHIP_SEGMENTS )
 				state = STATE_RESULT;
-
+			else if (p2_turn_counter > p2_prev_turn){
+				p2_prev_turn = p2_turn_counter;
+				display_message(playerOneMessage, sizeof(playerOneMessage)/sizeof(playerOneMessage[0]));
+				state = STATE_P1_TURN;
+			}
 			break;
 
 		// game over
@@ -460,19 +527,8 @@ void state_start ( void )
 
 	// Display battle ship, time to place ships
 	//DISPLAY STARTING MESSAGE
-
-	Message_Pointer = &startingMessage[0];
-	Save_Pointer = &startingMessage[0];
-	Message_Length = sizeof(startingMessage)/sizeof(startingMessage[0]);
-	Delay_msec = 200;
-	Animate_On = 1;
-	// Reset CRC value
-	CRC->CR |= 1;
-	// Calculate CRC
-	for(int i = 0; i < Message_Length; i++){
-		CRC->DR = startingMessage[i]; // goes thru whole message and puts it into data reg of crc
-	}
-	HAL_Delay(5000);
+	int size = (sizeof(startingMessage)/sizeof(startingMessage[0]));
+	display_message(startingMessage, size);
 
 
 
@@ -482,9 +538,9 @@ void state_start ( void )
 
 void state_p1_place ( void )
 {
-	// todo : scrolling player 1 message
+
 	// todo : how to place with button
-	bool place = device_state.pc11;
+	bool place = device_state.pc11_pressed;
 	// todo : have the visual map be one variable, and the actual map be a different
 	map *actualMap = &players[PLAYER_A].maps[SHIP];
 	map dispMap = *actualMap;
@@ -494,7 +550,6 @@ void state_p1_place ( void )
 	}
 	if(p1_ship_count < 3){
 		if (verticalBool != 1){
-			// horizontal code
 			int x = device_state._pa[0] * 8 / 256;
 			int y = device_state._pa[1] * 3 / 256;
 
@@ -582,7 +637,7 @@ void state_p2_place ( void )
 	//  Need to place boats for the first players (Need to update ship data)
 	// todo : scrolling player 1 message
 	// todo : how to place with button
-	bool place = device_state.pc11;
+	bool place = device_state.pc11_pressed;
 	// todo : have the visual map be one variable, and the actual map be a different
 	map *actualMap = &players[PLAYER_B].maps[SHIP];
 	map dispMap = *actualMap;
@@ -669,8 +724,80 @@ void state_p2_place ( void )
 
 void state_p1_turn ( void )
 {
+	bool shoot = device_state.pc11_pressed; //setting shoot button to btn11
+	map *shotMap = &players[PLAYER_A].maps[SHOT]; // setting the adr of the shot map to map var shot map
+	map *oppShip = &players[PLAYER_B].maps[SHIP];
+	map dispMap = *shotMap;
+	// todo : do we need disp map 
+	bool verticalBool = (device_state._pa[2] >= 128);
+	if (verticalBool != 1){
+		int x = device_state._pa[0] * 8 / 256;
+		int y = device_state._pa[1] * 3 / 256;
 
-	// todo: Display player 1 turn
+		if (shotMap->horizontal[y][x] == STILL)
+		{
+			if (shoot)
+			{
+				if (oppShip->horizontal[y][x] == HIT)
+				{
+					shotMap->horizontal[y][x] = HIT;
+					p1_hit_ships++;
+					display_message(hitMessage, sizeof(hitMessage)/sizeof(hitMessage[0]));
+				}
+				else if (oppShip->horizontal[y][x] == STILL)
+				{
+					shotMap->horizontal[y][x] = MISS;
+					display_message(missMessage, sizeof(missMessage)/sizeof(missMessage[0]));
+				}
+
+				// Only increment if a valid shot was registered
+				if (shotMap->horizontal[y][x] != STILL)
+				{
+					p1_turn_counter++;
+				}
+
+				dispMap = *shotMap;
+			}
+			else
+			{
+				dispMap.horizontal[y][x] = CURSOR;
+			}
+		}
+	}
+	else{
+		int x = device_state._pa[0] * 16 / 256;
+		int y = device_state._pa[1] * 2 / 256;
+		if (shotMap->vertical[y][x] == STILL)
+		{
+			if (shoot)
+			{
+				if (oppShip->vertical[y][x] == HIT)
+				{
+					shotMap->vertical[y][x] = HIT;
+					p1_hit_ships++;
+					display_message(hitMessage, sizeof(hitMessage)/sizeof(hitMessage[0]));
+				}
+				else if (oppShip->vertical[y][x] == STILL)
+				{
+					shotMap->vertical[y][x] = MISS;
+					display_message(missMessage, sizeof(missMessage)/sizeof(missMessage[0]));
+				}
+
+				// Only increment if a valid shot was registered
+				if (shotMap->vertical[y][x] != STILL)
+				{
+					p1_turn_counter++;
+				}
+
+				dispMap = *shotMap;
+			}
+			else
+			{
+				dispMap.vertical[y][x] = CURSOR;
+			}
+		}
+	}
+	draw_board(dispMap);
 	// Display shot map
 	// blink as cursor moves across, then confirm shot and update shot map
 
@@ -681,8 +808,83 @@ void state_p1_turn ( void )
 void state_p2_turn ( void )
 {
 
-	// todo
-	//
+	bool shoot = device_state.pc11_pressed; //setting shoot button to btn11
+	map *shotMap = &players[PLAYER_B].maps[SHOT]; // setting the adr of the shot map to map var shot map
+	map *oppShip = &players[PLAYER_A].maps[SHIP];
+	map dispMap = *shotMap;
+	// todo : do we need disp map
+	bool verticalBool = (device_state._pa[2] >= 128);
+	if (verticalBool != 1){
+		int x = device_state._pa[0] * 8 / 256;
+		int y = device_state._pa[1] * 3 / 256;
+
+		if (shotMap->horizontal[y][x] == STILL)
+		{
+			if (shoot)
+			{
+				if (oppShip->horizontal[y][x] == HIT)
+				{
+					shotMap->horizontal[y][x] = HIT;
+					p2_hit_ships++;
+					display_message(hitMessage, sizeof(hitMessage)/sizeof(hitMessage[0]));
+				}
+				else if (oppShip->horizontal[y][x] == STILL)
+				{
+					shotMap->horizontal[y][x] = MISS;
+					display_message(missMessage, sizeof(missMessage)/sizeof(missMessage[0]));
+				}
+
+				// Only increment if a valid shot was registered
+				if (shotMap->horizontal[y][x] != STILL)
+				{
+					p2_turn_counter++;
+				}
+
+				dispMap = *shotMap;
+			}
+			else
+			{
+				dispMap.horizontal[y][x] = CURSOR;
+			}
+		}
+	}
+	else{
+		int x = device_state._pa[0] * 16 / 256;
+		int y = device_state._pa[1] * 2 / 256;
+		if (shotMap->vertical[y][x] == STILL)
+		{
+			if (shoot)
+			{
+				if (oppShip->vertical[y][x] == HIT)
+				{
+					shotMap->vertical[y][x] = HIT;
+					p2_hit_ships++;
+					display_message(hitMessage, sizeof(hitMessage)/sizeof(hitMessage[0]));
+				}
+				else if (oppShip->vertical[y][x] == STILL)
+				{
+					shotMap->vertical[y][x] = MISS;
+					display_message(missMessage, sizeof(missMessage)/sizeof(missMessage[0]));
+				}
+
+				// Only increment if a valid shot was registered
+				if (shotMap->vertical[y][x] != STILL)
+				{
+					p2_turn_counter++;
+				}
+
+				dispMap = *shotMap;
+			}
+			else
+			{
+				dispMap.vertical[y][x] = CURSOR;
+			}
+		}
+	}
+	draw_board(dispMap);
+
+	// Display shot map
+	// blink as cursor moves across, then confirm shot and update shot map
 
 	// done
 	return;

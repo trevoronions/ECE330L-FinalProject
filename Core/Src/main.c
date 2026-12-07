@@ -186,9 +186,8 @@ int main(void)
 
   while (1)
   {
-  input_poll();
-  game_logic();
-
+    input_poll();
+    game_logic();
 
 
     /* USER CODE BEGIN 3 */
