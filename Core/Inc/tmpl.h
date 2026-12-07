@@ -8,6 +8,13 @@
 void input_poll(void);
 void game_logic(void);
 void test(void);
+
+// Sound and score functions
+void play_hit(void);
+void play_miss(void);
+void play_victory(void);
+void stop_sound(void);
+void update_score(unsigned p1, unsigned p2);
 #endif
 // enumeration definitions
 enum player_e
