@@ -23,6 +23,7 @@
 #include "seg7.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "tmpl.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -186,21 +187,6 @@ void SysTick_Handler(void)
 {
   /* USER CODE BEGIN SysTick_IRQn 0 */
 
-COUNT++;  // Increment note duration counter
-Vibrato_Count++; // Increment the note vibrato effect counter
-
-/* This code applies vibrato to the current note that is playing  */
-if (Vibrato_Count >= Vibrato_Rate)
-{
-	Vibrato_Count = 0;
-	if (Song[INDEX].note > 0)
-		{
-			Song[INDEX].note += Vibrato_Depth;
-			if (Song[INDEX].note > (Save_Note + Vibrato_Depth)) Song[INDEX].note = Save_Note - Vibrato_Depth;
-
-		}
-}
-
 if (Animate_On > 0)
 {
 	Delay_counter++;
@@ -227,10 +213,6 @@ if (Animate_On > 0)
   /* USER CODE END SysTick_IRQn 1 */
 }
 
-
-
-
-
 /******************************************************************************/
 /* STM32F4xx Peripheral Interrupt Handlers                                    */
 /* Add here the Interrupt Handlers for the used peripherals.                  */
@@ -241,47 +223,116 @@ if (Animate_On > 0)
 /**
   * @brief This function handles TIM7 global interrupt.
   */
+// Frequency (Hz) and duration (ms)
+typedef struct { unsigned frequency; unsigned duration; } audioNote;
+static const audioNote hit[] = {
+    {950, 12},
+    {420, 15},
+    {180, 25},
+    {310, 12},
+    {140, 30},
+    {210, 20},
+    {95, 45},
+    {130, 25},
+    {80, 60},
+    {55, 100},
+    {35, 120},
+    {0, 0}
+};
+static const audioNote miss[] = {
+    {1800, 10},
+    {1400, 15},
+    {1050, 20},
+    {750, 20},
+    {450, 30},
+    {850, 15},
+    {350, 25},
+    {600, 15},
+    {250, 40},
+    {150, 50},
+    {0, 0}
+};
+static const audioNote victory[] = {
+    {392, 150},   // G4
+    {523, 150},   // C5
+    {523, 100},   // C5
+    {659, 150},   // E5
+    {784, 300},   // G5
+
+    {659, 150},   // E5
+    {523, 150},   // C5
+    {587, 150},   // D5
+    {392, 300},   // G4
+
+    {440, 150},   // A4
+    {523, 150},   // C5
+    {698, 300},   // F5
+    {659, 150},   // E5
+    {587, 150},   // D5
+
+    {392, 150},   // G4
+    {523, 150},   // C5
+    {659, 150},   // E5
+    {784, 300},   // G5
+    {1047, 600},  // C6
+
+    {0, 0}
+};
+static const audioNote * volatile song;
+static unsigned index, duration, counter;
+
+// Start a sound safely
+static void play_sound(const audioNote *audioNotes)
+{
+    uint32_t irq = __get_PRIMASK();
+    __disable_irq();
+    index = duration = counter = 0;
+    GPIOD->BSRR = 1u << 16;
+    song = audioNotes;
+    __set_PRIMASK(irq);
+}
+void play_hit(void) { play_sound(hit); }
+void play_miss(void) { play_sound(miss); }
+void play_victory(void) { play_sound(victory); }
+void stop_sound(void) { play_sound(0); }
+
+static void audio_step(void)
+{
+    if (!song)
+        return;
+
+    if (!song[index].duration) {
+        stop_sound();
+        return;
+    }
+
+    if ((GPIOC->IDR & (1u << 15)) &&
+        song[index].frequency) {
+
+        if (++counter >= 10000u / song[index].frequency) {
+            GPIOD->BSRR = (GPIOD->ODR & 1u)
+                         ? (1u << 16) : 1u;
+            counter = 0;
+        }
+    }
+    else {
+        GPIOD->BSRR = 1u << 16;
+        counter = 0;
+    }
+
+    if (++duration >= song[index].duration * 20u) {
+        index++;
+        duration = counter = 0;
+        GPIOD->BSRR = 1u << 16;
+    }
+}
 void TIM7_IRQHandler(void)
 {
-  /* USER CODE BEGIN TIM7_IRQn 0 */
+//    TIM7->SR &= ~1u;
 
-	/* Increment TONE counter and dimming ramp counter */
-	TONE++;
-	ramp++;
+    audio_step();
 
-	/* This code plays the song from the song array structure */
-	if ((Music_ON > 0) && (Song[INDEX].note > 0) && ((Song[INDEX].tempo/Song[INDEX].size - Song[INDEX].space) > COUNT))
-	{
-
-		if (Song[INDEX].note <= TONE)
-		{
-			GPIOD->ODR ^= 1;
-			TONE = 0;
-		}
-	}
-	else if ((Music_ON > 0) && Song[INDEX].tempo/Song[INDEX].size > COUNT)
-	{
-		TONE = 0;
-	}
-	else if ((Music_ON > 0) && Song[INDEX].tempo/Song[INDEX].size == COUNT)
-	{
-		COUNT = 0;
-		TONE = 0;
-		if (!(Song[INDEX].end))
-				{
-					INDEX++;
-					Save_Note = Song[INDEX].note;
-				}
-	}
-	else if (Music_ON == 0)
-		{
-			TONE = 0;
-			COUNT = 0;
-		}
-
-
-	/* This code dims the RGB LEDs using PWM */
-	if (DIM_Enable > 0)
+    // Existing LED dimming code goes hereif (DIM_Enable > 0)
 	{
 		if (RED_BRT <= ramp)
 		{
@@ -308,12 +359,10 @@ void TIM7_IRQHandler(void)
 			GPIOD->ODR &= ~(1 << 13);
 		}
 	}
-  /* USER CODE END TIM7_IRQn 0 */
-  HAL_TIM_IRQHandler(&htim7);
-  /* USER CODE BEGIN TIM7_IRQn 1 */
 
-  /* USER CODE END TIM7_IRQn 1 */
+    HAL_TIM_IRQHandler(&htim7);
 }
+
 
 /**
   * @brief This function handles USB On The Go FS global interrupt.

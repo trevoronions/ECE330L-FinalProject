@@ -114,7 +114,29 @@ char missMessage[] = {
 
     SPACE, SPACE, SPACE, SPACE, SPACE, SPACE, SPACE
 };
+char p1WinMessage[] = {
+    SPACE, SPACE, SPACE, SPACE, SPACE, SPACE, SPACE,
 
+    CHAR_P, CHAR_L, CHAR_A, CHAR_Y, CHAR_E, CHAR_R,
+    SPACE,
+    CHAR_O, CHAR_N, CHAR_E,
+    SPACE,
+    CHAR_W, CHAR_I, CHAR_N, CHAR_S,
+
+    SPACE, SPACE, SPACE, SPACE, SPACE, SPACE, SPACE
+};
+
+char p2WinMessage[] = {
+    SPACE, SPACE, SPACE, SPACE, SPACE, SPACE, SPACE,
+
+    CHAR_P, CHAR_L, CHAR_A, CHAR_Y, CHAR_E, CHAR_R,
+    SPACE,
+    CHAR_T, CHAR_W, CHAR_O,
+    SPACE,
+    CHAR_W, CHAR_I, CHAR_N, CHAR_S,
+
+    SPACE, SPACE, SPACE, SPACE, SPACE, SPACE, SPACE
+};
 // player data
 player players[PLAYER_QUANTITY]  =
 {
@@ -267,9 +289,9 @@ static void poll_buttons(void)
 
     // Debug LED
     if (device_state.pc11)
-        GPIOD->ODR |= (1 << 0);
+        GPIOD->ODR |= (1 << 2);
     else
-        GPIOD->ODR &= ~(1 << 0);
+        GPIOD->ODR &= ~(1 << 2);
 }
 
 extern void timer_step ( void )
@@ -457,24 +479,25 @@ extern void game_logic ( void )
 	{
 		case STATE_START: // change to some thing else
 			state = STATE_P1_PLACE;
+			display_message(playerOneMessage, sizeof(playerOneMessage)/sizeof(playerOneMessage[0]));
 			break;
 
 		// player 1 places boats
 		case STATE_P1_PLACE:
 
 			// transition
-			if ( p1_ship_count == SHIP_QUANTITY )
+			if ( p1_ship_count == SHIP_QUANTITY ){
 				state = STATE_P2_PLACE;
-
+				display_message(playerTwoMessage, sizeof(playerTwoMessage)/sizeof(playerTwoMessage[0]));}
 			break;
 
 		// player 2 places boats
 		case STATE_P2_PLACE:
 
 			// transition
-			if (p2_ship_count == SHIP_QUANTITY)
+			if (p2_ship_count == SHIP_QUANTITY){
 				state = STATE_P1_TURN;
-
+				display_message(playerOneMessage, sizeof(playerOneMessage)/sizeof(playerOneMessage[0]));}
 			break;
 
 		// player 1 takes a shot
@@ -485,7 +508,7 @@ extern void game_logic ( void )
 				state = STATE_RESULT;
 			else if (p1_turn_counter > p1_prev_turn){
 				p1_prev_turn = p1_turn_counter;
-				display_message(playerTwoMessage, sizeof(playerTwoMessage)/sizeof(playerTwoMessage[0]));
+//				display_message(playerTwoMessage, sizeof(playerTwoMessage)/sizeof(playerTwoMessage[0]));
 
 				state = STATE_P2_TURN;
 			}
@@ -501,7 +524,7 @@ extern void game_logic ( void )
 				state = STATE_RESULT;
 			else if (p2_turn_counter > p2_prev_turn){
 				p2_prev_turn = p2_turn_counter;
-				display_message(playerOneMessage, sizeof(playerOneMessage)/sizeof(playerOneMessage[0]));
+//				display_message(playerOneMessage, sizeof(playerOneMessage)/sizeof(playerOneMessage[0]));
 				state = STATE_P1_TURN;
 			}
 			break;
@@ -654,6 +677,7 @@ void state_p2_place ( void )
 			if (place == 1 && dispMap.horizontal[y][x] != HIT){
 				dispMap.horizontal[y][x] = HIT;
 				actualMap->horizontal[y][x] = HIT;
+				play_hit();
 				p2_ship_count++;
 			}
 
@@ -669,6 +693,7 @@ void state_p2_place ( void )
 			if (place==1 && dispMap.vertical[y][x] != HIT){
 				dispMap.vertical[y][x] = HIT;
 				actualMap->vertical[y][x] = HIT;
+				play_hit();
 				p2_ship_count++;
 			}
 			else{
@@ -687,6 +712,7 @@ void state_p2_place ( void )
 				actualMap->horizontal[y][x] = HIT;
 				dispMap.horizontal[y][x+1] = HIT;
 				actualMap->horizontal[y][x+1]= HIT;
+				play_hit();
 				p2_ship_count++;
 			}
 
@@ -705,6 +731,7 @@ void state_p2_place ( void )
 				actualMap->vertical[y][x] = HIT;
 				dispMap.vertical[y+1][x] = HIT;
 				actualMap->vertical[y+1][x] = HIT;
+				play_hit();
 				p2_ship_count++;
 
 			}
@@ -741,12 +768,20 @@ void state_p1_turn ( void )
 				if (oppShip->horizontal[y][x] == HIT)
 				{
 					shotMap->horizontal[y][x] = HIT;
+					dispMap = *shotMap;
+					draw_board(dispMap);
+					play_hit();
+					HAL_Delay(2000);
 					p1_hit_ships++;
 					display_message(hitMessage, sizeof(hitMessage)/sizeof(hitMessage[0]));
 				}
 				else if (oppShip->horizontal[y][x] == STILL)
 				{
 					shotMap->horizontal[y][x] = MISS;
+					dispMap = *shotMap;
+					draw_board(dispMap);
+					play_miss();
+					HAL_Delay(2000);
 					display_message(missMessage, sizeof(missMessage)/sizeof(missMessage[0]));
 				}
 
@@ -775,11 +810,19 @@ void state_p1_turn ( void )
 				{
 					shotMap->vertical[y][x] = HIT;
 					p1_hit_ships++;
+					dispMap = *shotMap;
+					draw_board(dispMap);
+					play_hit();
+					HAL_Delay(2000);
 					display_message(hitMessage, sizeof(hitMessage)/sizeof(hitMessage[0]));
 				}
 				else if (oppShip->vertical[y][x] == STILL)
 				{
 					shotMap->vertical[y][x] = MISS;
+					dispMap = *shotMap;
+					draw_board(dispMap);
+					play_miss();
+					HAL_Delay(2000);
 					display_message(missMessage, sizeof(missMessage)/sizeof(missMessage[0]));
 				}
 
@@ -826,11 +869,19 @@ void state_p2_turn ( void )
 				{
 					shotMap->horizontal[y][x] = HIT;
 					p2_hit_ships++;
+					dispMap = *shotMap;
+					draw_board(dispMap);
+					play_hit();
+					HAL_Delay(2000);
 					display_message(hitMessage, sizeof(hitMessage)/sizeof(hitMessage[0]));
 				}
 				else if (oppShip->horizontal[y][x] == STILL)
 				{
 					shotMap->horizontal[y][x] = MISS;
+					dispMap = *shotMap;
+					draw_board(dispMap);
+					play_miss();
+					HAL_Delay(2000);
 					display_message(missMessage, sizeof(missMessage)/sizeof(missMessage[0]));
 				}
 
@@ -858,12 +909,20 @@ void state_p2_turn ( void )
 				if (oppShip->vertical[y][x] == HIT)
 				{
 					shotMap->vertical[y][x] = HIT;
+					dispMap = *shotMap;
+					draw_board(dispMap);
+					play_hit();
+					HAL_Delay(2000);
 					p2_hit_ships++;
 					display_message(hitMessage, sizeof(hitMessage)/sizeof(hitMessage[0]));
 				}
 				else if (oppShip->vertical[y][x] == STILL)
 				{
 					shotMap->vertical[y][x] = MISS;
+					dispMap = *shotMap;
+					draw_board(dispMap);
+					play_miss();
+					HAL_Delay(2000);
 					display_message(missMessage, sizeof(missMessage)/sizeof(missMessage[0]));
 				}
 
@@ -894,7 +953,14 @@ void state_result ( void )
 {
 
 	// todo: display Winner player x
-	//
+	if(p2_hit_ships > p1_hit_ships){
+		play_victory();
+		display_message(p2WinMessage, sizeof(p2WinMessage)/sizeof(p2WinMessage[0]));
+	}
+	else{
+		play_victory();
+		display_message(p1WinMessage, sizeof(p1WinMessage)/sizeof(p1WinMessage[0]));
+	}
 
 	// done
 	return;

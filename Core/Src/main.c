@@ -170,10 +170,14 @@ int main(void)
   NVIC_EnableIRQ(TIM7_IRQn); // Enable Timer 7 Interrupt in the NVIC controller
   *******************************************************************************************************/
 
-  TIM7->PSC = 199; //250Khz timer clock prescaler value, 250Khz = 50Mhz / 200
-  TIM7->ARR = 1; // Count to 1 then generate interrupt (divide by 2), 125Khz interrupt rate to increment byte counter for 78Hz PWM
-  TIM7->DIER |= 1; // Enable timer 7 interrupt
-  TIM7->CR1 |= 1; // Enable timer counting
+TIM7->PSC = 83;
+TIM7->ARR = 49;
+
+TIM7->EGR = 1;  // Apply prescaler immediately
+TIM7->SR = 0;   // Clear pending interrupt
+
+TIM7->DIER |= 1;
+TIM7->CR1 |= 1;
 
   /* USER CODE END 2 */
 
@@ -186,8 +190,8 @@ int main(void)
 
   while (1)
   {
-    input_poll();
-    game_logic();
+      input_poll();
+      game_logic();
 
 
     /* USER CODE BEGIN 3 */
