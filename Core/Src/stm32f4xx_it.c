@@ -227,6 +227,10 @@ if (Animate_On > 0)
   /* USER CODE END SysTick_IRQn 1 */
 }
 
+
+
+
+
 /******************************************************************************/
 /* STM32F4xx Peripheral Interrupt Handlers                                    */
 /* Add here the Interrupt Handlers for the used peripherals.                  */
