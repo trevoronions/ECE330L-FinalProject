@@ -223,8 +223,11 @@ if (Animate_On > 0)
 /**
   * @brief This function handles TIM7 global interrupt.
   */
+
 // Frequency (Hz) and duration (ms)
 typedef struct { unsigned frequency; unsigned duration; } audioNote;
+
+//Sound when ship is hit
 static const audioNote hit[] = {
     {950, 12},
     {420, 15},
@@ -237,8 +240,9 @@ static const audioNote hit[] = {
     {80, 60},
     {55, 100},
     {35, 120},
-    {0, 0}
+    {0, 0} //End of sound
 };
+//Sound when shot is missed
 static const audioNote miss[] = {
     {1800, 10},
     {1400, 15},
@@ -250,116 +254,114 @@ static const audioNote miss[] = {
     {600, 15},
     {250, 40},
     {150, 50},
-    {0, 0}
+    {0, 0} //End of sound
 };
+
+//Song played when player wins
 static const audioNote victory[] = {
-    {392, 150},   // G4
-    {523, 150},   // C5
-    {523, 100},   // C5
-    {659, 150},   // E5
-    {784, 300},   // G5
+    //All of the musical notes
+    {392, 150},   
+    {523, 150},   
+    {523, 100},   
+    {659, 150},   
+    {784, 300},   
 
-    {659, 150},   // E5
-    {523, 150},   // C5
-    {587, 150},   // D5
-    {392, 300},   // G4
+    {659, 150},   
+    {523, 150},   
+    {587, 150},  
+    {392, 300},   
 
-    {440, 150},   // A4
-    {523, 150},   // C5
-    {698, 300},   // F5
-    {659, 150},   // E5
-    {587, 150},   // D5
+    {440, 150},  
+    {523, 150},   
+    {698, 300},   
+    {659, 150},   
+    {587, 150},   
 
-    {392, 150},   // G4
-    {523, 150},   // C5
-    {659, 150},   // E5
-    {784, 300},   // G5
-    {1047, 600},  // C6
+    {392, 150},   
+    {523, 150},   
+    {659, 150},   
+    {784, 300},   
+    {1047, 600},  
 
-    {0, 0}
+    {0, 0} //End of sound
 };
+//Pointer to currently played sound
 static const audioNote * volatile song;
+
+//Tracks the note, duration, and frequnecy timing
 static unsigned index, duration, counter;
 
-// Start a sound safely
+// Starts playing sound 
 static void play_sound(const audioNote *audioNotes)
 {
+    //Saves and disables interrupts
     uint32_t irq = __get_PRIMASK();
     __disable_irq();
     index = duration = counter = 0;
+
+    //Turns off speaker
     GPIOD->BSRR = 1u << 16;
     song = audioNotes;
     __set_PRIMASK(irq);
 }
+
+//Play hit sound
 void play_hit(void) { play_sound(hit); }
+
+//Play miss sound
 void play_miss(void) { play_sound(miss); }
+
+//Play victory song
 void play_victory(void) { play_sound(victory); }
+
+//Stops the sound
 void stop_sound(void) { play_sound(0); }
+
 
 static void audio_step(void)
 {
+    //Checks if the song is playing
     if (!song)
         return;
 
+    //Stops at the end of the song
     if (!song[index].duration) {
         stop_sound();
         return;
     }
 
+    //Checks for if switch 16 is on
     if ((GPIOC->IDR & (1u << 15)) &&
         song[index].frequency) {
 
+        //Toggles the speaker based off the frequency
         if (++counter >= 10000u / song[index].frequency) {
             GPIOD->BSRR = (GPIOD->ODR & 1)
                          ? (1 << 16) : 1;
             counter = 0;
         }
     }
+
+    //Turns off speaker
     else {
         GPIOD->BSRR = 1u << 16;
         counter = 0;
     }
 
+    //Move to the next note when time is reached
     if (++duration >= song[index].duration * 20u) {
         index++;
         duration = counter = 0;
         GPIOD->BSRR = 1u << 16;
     }
 }
+
 void TIM7_IRQHandler(void)
 {
-//    TIM7->SR &= ~1u;
-
+    //Update sound playback
     audio_step();
 
-    // Existing LED dimming code goes hereif (DIM_Enable > 0)
-	// {
-	// 	if (RED_BRT <= ramp)
-	// 	{
-	// 		GPIOD->ODR |= (1 << 15);
-	// 	}
-	// 	else
-	// 	{
-	// 		GPIOD->ODR &= ~(1 << 15);
-	// 	}
-	// 	if (BLUE_BRT <= ramp)
-	// 	{
-	// 		GPIOD->ODR |= (1 << 14);
-	// 	}
-	// 	else
-	// 	{
-	// 		GPIOD->ODR &= ~(1 << 14);
-	// 	}
-	// 	if (GREEN_BRT <= ramp)
-	// 	{
-	// 		GPIOD->ODR |= (1 << 13);
-	// 	}
-	// 	else
-	// 	{
-	// 		GPIOD->ODR &= ~(1 << 13);
-	// 	}
-	// }
-
+    //Handles the timer interrupt and clear interrupt flag
     HAL_TIM_IRQHandler(&htim7);
 }
 

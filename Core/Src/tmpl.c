@@ -559,23 +559,29 @@ void state_start ( void )
 	return;
 }
 
+//Handles the placement for p1
 void state_p1_place ( void )
 {
 
-	// todo : how to place with button
+	//Checks if placement button is pressed
 	bool place = device_state.pc11_pressed;
-	// todo : have the visual map be one variable, and the actual map be a different
+
+	//Stores actual map
 	map *actualMap = &players[PLAYER_A].maps[SHIP];
 	map dispMap = *actualMap;
+
 	bool verticalBool = (device_state._pa[2] >= 128); //  if above half way they will be vertical
+	//Places the first three single segment ships
 	if(p1_ship_count == SHIP_QUANTITY){
 		return;
 	}
 	if(p1_ship_count < 3){
+		//Place the other two double segment ships
 		if (verticalBool != 1){
 			int x = device_state._pa[0] * 8 / 256;
 			int y = device_state._pa[1] * 3 / 256;
 
+			//Place ship if the spot is available
 			if (place == 1 && dispMap.horizontal[y][x] != HIT){
 				dispMap.horizontal[y][x] = HIT;
 				actualMap->horizontal[y][x] = HIT;
