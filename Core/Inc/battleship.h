@@ -4,7 +4,7 @@
 #include "seg7.h"
 #ifndef BATTLESHIP_H
 #define BATTLESHIP_H
-
+// decleration of extern func
 void input_poll(void);
 void game_logic(void);
 void score_update(void);
