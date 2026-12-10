@@ -1,7 +1,7 @@
 /* USER CODE BEGIN Header */
 /**
   ******************************************************************************
-  * @file           : main.c  LAB6
+  * @file           : main.c  FINAL LAB
   * @brief          : Main program body
   ******************************************************************************
   * @attention
@@ -20,29 +20,9 @@
 #include "main.h"
 #include "usb_host.h"
 #include "seg7.h"
-#include "tmpl.h"
-
-/* Private includes ----------------------------------------------------------*/
-/* USER CODE BEGIN Includes */
-
-/* USER CODE END Includes */
-
-/* Private typedef -----------------------------------------------------------*/
-/* USER CODE BEGIN PTD */
-
-/* USER CODE END PTD */
-
-/* Private define ------------------------------------------------------------*/
-/* USER CODE BEGIN PD */
+#include "battleship.h"
 
 
-
-/* USER CODE END PD */
-
-/* Private macro -------------------------------------------------------------*/
-/* USER CODE BEGIN PM */
-
-/* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
 I2C_HandleTypeDef hi2c1;
@@ -64,9 +44,6 @@ static void MX_TIM7_Init(void);
 void MX_USB_HOST_Process(void);
 
 /* USER CODE BEGIN PFP */
-//void Play_Note(int note,int size,int tempo,int space);
-//extern void Seven_Segment_Digit (unsigned char digit, unsigned char hex_char, unsigned char dot);
-//extern void Seven_Segment(unsigned int HexValue);
 
 /* USER CODE END PFP */
 
@@ -192,6 +169,7 @@ TIM7->CR1 |= 1;
   {
       input_poll();
       game_logic();
+      score_update();
 
 
     /* USER CODE BEGIN 3 */

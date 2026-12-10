@@ -23,7 +23,7 @@
 #include "seg7.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "tmpl.h"
+#include "battleship.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -310,8 +310,8 @@ static void audio_step(void)
         song[index].frequency) {
 
         if (++counter >= 10000u / song[index].frequency) {
-            GPIOD->BSRR = (GPIOD->ODR & 1u)
-                         ? (1u << 16) : 1u;
+            GPIOD->BSRR = (GPIOD->ODR & 1)
+                         ? (1 << 16) : 1;
             counter = 0;
         }
     }
@@ -333,32 +333,32 @@ void TIM7_IRQHandler(void)
     audio_step();
 
     // Existing LED dimming code goes hereif (DIM_Enable > 0)
-	{
-		if (RED_BRT <= ramp)
-		{
-			GPIOD->ODR |= (1 << 15);
-		}
-		else
-		{
-			GPIOD->ODR &= ~(1 << 15);
-		}
-		if (BLUE_BRT <= ramp)
-		{
-			GPIOD->ODR |= (1 << 14);
-		}
-		else
-		{
-			GPIOD->ODR &= ~(1 << 14);
-		}
-		if (GREEN_BRT <= ramp)
-		{
-			GPIOD->ODR |= (1 << 13);
-		}
-		else
-		{
-			GPIOD->ODR &= ~(1 << 13);
-		}
-	}
+	// {
+	// 	if (RED_BRT <= ramp)
+	// 	{
+	// 		GPIOD->ODR |= (1 << 15);
+	// 	}
+	// 	else
+	// 	{
+	// 		GPIOD->ODR &= ~(1 << 15);
+	// 	}
+	// 	if (BLUE_BRT <= ramp)
+	// 	{
+	// 		GPIOD->ODR |= (1 << 14);
+	// 	}
+	// 	else
+	// 	{
+	// 		GPIOD->ODR &= ~(1 << 14);
+	// 	}
+	// 	if (GREEN_BRT <= ramp)
+	// 	{
+	// 		GPIOD->ODR |= (1 << 13);
+	// 	}
+	// 	else
+	// 	{
+	// 		GPIOD->ODR &= ~(1 << 13);
+	// 	}
+	// }
 
     HAL_TIM_IRQHandler(&htim7);
 }
