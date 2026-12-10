@@ -78,10 +78,6 @@ int CRC_Tx = 0xd37e11c9;
 int CRC_Rx = 0;
 
 
-char Message[] = // Scro
-		{SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,
-		CHAR_B,CHAR_A,CHAR_T,CHAR_T,CHAR_L,CHAR_E,CHAR_S,CHAR_H,CHAR_I,CHAR_P,
-		SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE};
 
 /* Declare array for Song */
 Music Song[100];
@@ -167,6 +163,8 @@ TIM7->CR1 |= 1;
 
   while (1)
   {
+
+    // Basic program, runs through the poll of the inputs, runs the current game logic state, and updates score 
       input_poll();
       game_logic();
       score_update();
